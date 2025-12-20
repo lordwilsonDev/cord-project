@@ -1,0 +1,249 @@
+version: '3.8'
+
+services:
+  # CORD Runtime Service
+  cord-runtime:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cord-runtime
+    ports:
+      - "8000:8000"  # API server
+      - "8080:8080"  # Monitoring dashboard
+    environment:
+      - CORD_ENV=production
+      - TEMPORAL_HOST=temporal:7233
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=cord
+      - POSTGRES_USER=cord
+      - POSTGRES_PASSWORD=cord_password
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - PROMETHEUS_PORT=9090
+      - JAEGER_HOST=jaeger
+      - JAEGER_PORT=6831
+    volumes:
+      - ./examples:/app/examples
+      - ./logs:/app/logs
+      - cord-data:/app/data
+    depends_on:
+      - postgres
+      - redis
+      - temporal
+      - jaeger
+    networks:
+      - cord-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: cord-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=cord
+      - POSTGRES_USER=cord
+      - POSTGRES_PASSWORD=cord_password
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./deployment/init-db.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - cord-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cord"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: cord-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - cord-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Temporal Server (Durable Execution)
+  temporal:
+    image: temporalio/auto-setup:1.22.0
+    container_name: cord-temporal
+    ports:
+      - "7233:7233"  # gRPC
+      - "8233:8233"  # HTTP
+    environment:
+      - DB=postgresql
+      - DB_PORT=5432
+      - POSTGRES_USER=cord
+      - POSTGRES_PWD=cord_password
+      - POSTGRES_SEEDS=postgres
+      - DYNAMIC_CONFIG_FILE_PATH=config/dynamicconfig/development-sql.yaml
+    volumes:
+      - temporal-data:/etc/temporal
+    depends_on:
+      - postgres
+    networks:
+      - cord-network
+    restart: unless-stopped
+
+  # Temporal Web UI
+  temporal-ui:
+    image: temporalio/ui:2.21.0
+    container_name: cord-temporal-ui
+    ports:
+      - "8088:8080"
+    environment:
+      - TEMPORAL_ADDRESS=temporal:7233
+      - TEMPORAL_CORS_ORIGINS=http://localhost:3000
+    depends_on:
+      - temporal
+    networks:
+      - cord-network
+    restart: unless-stopped
+
+  # Prometheus (Metrics)
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: cord-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./deployment/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+    networks:
+      - cord-network
+    restart: unless-stopped
+
+  # Grafana (Visualization)
+  grafana:
+    image: grafana/grafana:latest
+    container_name: cord-grafana
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./deployment/grafana-dashboards:/etc/grafana/provisioning/dashboards
+      - ./deployment/grafana-datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml
+    depends_on:
+      - prometheus
+    networks:
+      - cord-network
+    restart: unless-stopped
+
+  # Jaeger (Distributed Tracing)
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    container_name: cord-jaeger
+    ports:
+      - "5775:5775/udp"  # Zipkin compact
+      - "6831:6831/udp"  # Jaeger compact
+      - "6832:6832/udp"  # Jaeger binary
+      - "5778:5778"      # Serve configs
+      - "16686:16686"    # Web UI
+      - "14268:14268"    # Jaeger collector
+      - "14250:14250"    # gRPC
+      - "9411:9411"      # Zipkin
+    environment:
+      - COLLECTOR_ZIPKIN_HOST_PORT=:9411
+      - COLLECTOR_OTLP_ENABLED=true
+    networks:
+      - cord-network
+    restart: unless-stopped
+
+  # CORD Visualizer (React App)
+  visualizer:
+    build:
+      context: ./visualizer
+      dockerfile: Dockerfile
+    container_name: cord-visualizer
+    ports:
+      - "3000:80"
+    depends_on:
+      - cord-runtime
+    networks:
+      - cord-network
+    restart: unless-stopped
+
+  # CORD Playground (Web IDE)
+  playground:
+    build:
+      context: ./playground
+      dockerfile: Dockerfile
+    container_name: cord-playground
+    ports:
+      - "3002:80"
+    depends_on:
+      - cord-runtime
+    networks:
+      - cord-network
+    restart: unless-stopped
+
+  # CORD Marketplace
+  marketplace:
+    build:
+      context: ./marketplace
+      dockerfile: Dockerfile
+    container_name: cord-marketplace
+    ports:
+      - "3003:80"
+    depends_on:
+      - cord-runtime
+    networks:
+      - cord-network
+    restart: unless-stopped
+
+  # Nginx Reverse Proxy
+  nginx:
+    image: nginx:alpine
+    container_name: cord-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deployment/nginx.conf:/etc/nginx/nginx.conf
+      - ./deployment/ssl:/etc/nginx/ssl
+    depends_on:
+      - cord-runtime
+      - visualizer
+      - playground
+      - marketplace
+    networks:
+      - cord-network
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  redis-data:
+  temporal-data:
+  prometheus-data:
+  grafana-data:
+  cord-data:
+
+networks:
+  cord-network:
+    driver: bridge

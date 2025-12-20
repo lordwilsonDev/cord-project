@@ -1,0 +1,100 @@
+{
+  "dashboard": {
+    "title": "CORD Platform Overview",
+    "tags": ["cord", "overview"],
+    "timezone": "browser",
+    "panels": [
+      {
+        "id": 1,
+        "title": "Active Swarms",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "sum(cord_swarm_executions_active)"
+          }
+        ],
+        "gridPos": {"h": 4, "w": 6, "x": 0, "y": 0}
+      },
+      {
+        "id": 2,
+        "title": "Total Agents",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "sum(cord_agent_count)"
+          }
+        ],
+        "gridPos": {"h": 4, "w": 6, "x": 6, "y": 0}
+      },
+      {
+        "id": 3,
+        "title": "Success Rate",
+        "type": "gauge",
+        "targets": [
+          {
+            "expr": "sum(rate(cord_swarm_executions_success[5m])) / sum(rate(cord_swarm_executions_total[5m])) * 100"
+          }
+        ],
+        "gridPos": {"h": 4, "w": 6, "x": 12, "y": 0}
+      },
+      {
+        "id": 4,
+        "title": "API Cost (Last Hour)",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "sum(increase(cord_api_cost_total[1h]))"
+          }
+        ],
+        "gridPos": {"h": 4, "w": 6, "x": 18, "y": 0}
+      },
+      {
+        "id": 5,
+        "title": "Swarm Execution Rate",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rate(cord_swarm_executions_total[5m])",
+            "legendFormat": "{{swarm_name}}"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 4}
+      },
+      {
+        "id": 6,
+        "title": "Agent Execution Duration",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.95, rate(cord_agent_duration_seconds_bucket[5m]))",
+            "legendFormat": "p95 - {{agent_name}}"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 4}
+      },
+      {
+        "id": 7,
+        "title": "Error Rate by Type",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rate(cord_errors_total[5m])",
+            "legendFormat": "{{error_type}}"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 12}
+      },
+      {
+        "id": 8,
+        "title": "API Cost by Model",
+        "type": "piechart",
+        "targets": [
+          {
+            "expr": "sum by (model) (increase(cord_api_cost_total[1h]))"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 12}
+      }
+    ]
+  }
+}

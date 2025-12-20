@@ -1,0 +1,151 @@
+// CORD Language Grammar (EBNF using Lark syntax)
+// This defines the formal syntax for the CORD Domain-Specific Language
+
+?start: program
+
+program: (definition)*
+
+?definition: agent_def
+           | swarm_def
+           | protocol_def
+           | schema_def
+           | import_stmt
+
+// Import Statement
+import_stmt: "import" STRING ("as" NAME)?
+
+// Agent Definition
+agent_def: "agent" STRING "{" agent_body "}"
+
+agent_body: (agent_property)*
+
+?agent_property: "model" "=" STRING
+               | "role" "=" STRING
+               | "type" "=" STRING
+               | interface_block
+               | constraints_block
+               | tools_block
+
+interface_block: "interface" "{" interface_body "}"
+interface_body: ("input" "=" type_ref)? ("output" "=" type_ref)?
+
+constraints_block: "constraints" "{" (constraint_property)* "}"
+?constraint_property: "timeout" "=" STRING
+                    | "budget" "=" STRING
+                    | "retries" "=" NUMBER
+                    | "max_tokens" "=" NUMBER
+
+tools_block: "tools" "=" "[" (STRING ("," STRING)*)? "]"
+
+// Swarm Definition
+swarm_def: "swarm" STRING "{" swarm_body "}"
+
+swarm_body: (swarm_section)*
+
+?swarm_section: memory_block
+              | flow_block
+              | policy_block
+
+memory_block: "memory" "{" (memory_property)* "}"
+memory_property: NAME ":" type_ref
+
+flow_block: "flow" "{" (flow_statement)* "}"
+
+?flow_statement: assignment
+               | conditional
+               | match_statement
+               | parallel_block
+               | loop_statement
+               | agent_call
+               | return_statement
+
+assignment: NAME "=" expression
+
+agent_call: NAME "." NAME "(" (argument_list)? ")"
+
+argument_list: argument ("," argument)*
+argument: NAME "=" expression
+
+expression: agent_call
+          | NAME
+          | STRING
+          | NUMBER
+          | "memory" "." NAME
+          | list_expr
+          | map_expr
+
+list_expr: "[" (expression ("," expression)*)? "]"
+map_expr: "{" (map_entry ("," map_entry)*)? "}"
+map_entry: NAME ":" expression
+
+conditional: "if" expression "{" (flow_statement)* "}" ("else" "{" (flow_statement)* "}")?
+
+match_statement: expression "match" "{" (match_case)* "}"
+match_case: "case" (STRING | NAME) "=>" flow_statement
+
+parallel_block: "parallel" "{" (flow_statement)* "}"
+
+loop_statement: "for" NAME "in" expression "{" (flow_statement)* "}"
+              | "while" expression "{" (flow_statement)* "}"
+
+return_statement: "return" expression
+
+policy_block: "policy" "{" (policy_property)* "}"
+?policy_property: "on_error" "=" STRING
+                | "concurrency" "=" NUMBER
+                | "max_iterations" "=" NUMBER
+                | "circuit_breaker" "=" STRING
+                | "rate_limit" "=" STRING
+
+// Protocol Definition
+protocol_def: "protocol" STRING "{" protocol_body "}"
+
+protocol_body: (protocol_property)*
+
+?protocol_property: "type" "=" STRING
+                  | "rounds" "=" NUMBER
+                  | "consensus" "=" STRING
+                  | rules_block
+
+rules_block: "rules" "{" (rule_property)* "}"
+?rule_property: NAME "=" (STRING | NUMBER | "true" | "false")
+
+// Connection Definition
+connection_def: "connection" "(" NAME "," NAME ")" "{" (connection_property)* "}"
+?connection_property: "use" "protocol" STRING
+                    | "bidirectional" "=" ("true" | "false")
+
+// Schema Definition
+schema_def: "schema" NAME "{" (schema_field)* "}"
+schema_field: NAME ":" type_ref ("=" expression)?
+
+// Type System
+type_ref: primitive_type
+        | complex_type
+        | "schema" "." NAME
+
+primitive_type: "string"
+              | "int"
+              | "float"
+              | "bool"
+              | "file"
+              | "image"
+              | "embedding"
+
+complex_type: "list" "<" type_ref ">"
+            | "map" "<" type_ref "," type_ref ">"
+            | "optional" "<" type_ref ">"
+
+// Terminals
+NAME: /[a-zA-Z_][a-zA-Z0-9_]*/
+STRING: /"[^"]*"/ | /'[^']*'/
+NUMBER: /[0-9]+(\.[0-9]+)?/
+
+// Whitespace and Comments
+%import common.WS
+%ignore WS
+
+COMMENT: "//" /[^\n]*/
+BLOCK_COMMENT: "/*" /(.|\n)*?/ "*/"
+%ignore COMMENT
+%ignore BLOCK_COMMENT

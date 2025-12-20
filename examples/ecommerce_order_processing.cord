@@ -1,0 +1,312 @@
+# E-Commerce Order Processing Swarm
+# A real-world example showing how CORD handles complex business workflows
+
+# Define data schemas
+schema Order {
+  order_id: string
+  customer_id: string
+  items: list<OrderItem>
+  total_amount: float
+  shipping_address: Address
+  payment_method: string
+}
+
+schema OrderItem {
+  product_id: string
+  quantity: int
+  price: float
+}
+
+schema Address {
+  street: string
+  city: string
+  state: string
+  zip: string
+  country: string
+}
+
+schema FraudCheckResult {
+  is_suspicious: bool
+  risk_score: float
+  reasons: list<string>
+}
+
+schema InventoryCheckResult {
+  available: bool
+  out_of_stock_items: list<string>
+  estimated_restock_date: string?
+}
+
+schema PaymentResult {
+  success: bool
+  transaction_id: string
+  error_message: string?
+}
+
+schema ShippingLabel {
+  tracking_number: string
+  carrier: string
+  estimated_delivery: string
+}
+
+# Define the agents
+agent "fraud_detector" {
+  model = "gpt-4-turbo"
+  role = "Fraud Detection Specialist"
+  
+  interface {
+    input = schema.Order
+    output = schema.FraudCheckResult
+  }
+  
+  constraints {
+    timeout = "15s"
+    budget = "$0.30"
+    retries = 2
+  }
+  
+  tools = [
+    "check_customer_history",
+    "verify_shipping_address",
+    "analyze_purchase_patterns"
+  ]
+}
+
+agent "inventory_manager" {
+  model = "gpt-4-turbo"
+  role = "Inventory Management Specialist"
+  
+  interface {
+    input = schema.Order
+    output = schema.InventoryCheckResult
+  }
+  
+  constraints {
+    timeout = "10s"
+    budget = "$0.20"
+    retries = 3
+  }
+  
+  tools = [
+    "check_warehouse_stock",
+    "reserve_inventory",
+    "get_restock_schedule"
+  ]
+}
+
+agent "payment_processor" {
+  model = "gpt-4-turbo"
+  role = "Payment Processing Agent"
+  
+  interface {
+    input = schema.Order
+    output = schema.PaymentResult
+  }
+  
+  constraints {
+    timeout = "30s"
+    budget = "$0.40"
+    retries = 2
+  }
+  
+  tools = [
+    "charge_credit_card",
+    "process_paypal",
+    "handle_crypto_payment"
+  ]
+}
+
+agent "shipping_coordinator" {
+  model = "gpt-4-turbo"
+  role = "Shipping & Logistics Coordinator"
+  
+  interface {
+    input = schema.Order
+    output = schema.ShippingLabel
+  }
+  
+  constraints {
+    timeout = "20s"
+    budget = "$0.35"
+    retries = 2
+  }
+  
+  tools = [
+    "calculate_shipping_cost",
+    "select_carrier",
+    "generate_label"
+  ]
+}
+
+agent "customer_notifier" {
+  model = "gpt-4-turbo"
+  role = "Customer Communication Agent"
+  
+  interface {
+    input = map<string, any>
+    output = bool
+  }
+  
+  constraints {
+    timeout = "10s"
+    budget = "$0.15"
+    retries = 3
+  }
+  
+  tools = [
+    "send_email",
+    "send_sms",
+    "update_order_status"
+  ]
+}
+
+agent "human_reviewer" {
+  type = "human"
+  interface = "slack_webhook"
+  timeout = "2h"
+}
+
+# Define the coordination protocol
+protocol "order_processing" {
+  type = "saga"
+  max_retries = 3
+  compensation_strategy = "rollback"
+  
+  rules {
+    require_all_steps = true
+    allow_partial_completion = false
+    timeout_per_step = "60s"
+  }
+}
+
+# Define the main swarm
+swarm "ecommerce_order_processor" {
+  
+  # Shared state
+  memory {
+    order: schema.Order
+    fraud_result: schema.FraudCheckResult?
+    inventory_result: schema.InventoryCheckResult?
+    payment_result: schema.PaymentResult?
+    shipping_label: schema.ShippingLabel?
+    status: string = "pending"
+  }
+  
+  # Main workflow
+  flow {
+    # Step 1: Parallel fraud and inventory checks
+    parallel {
+      fraud_check = fraud_detector.analyze(memory.order)
+      inventory_check = inventory_manager.check(memory.order)
+    }
+    
+    # Store results
+    memory.fraud_result = fraud_check
+    memory.inventory_result = inventory_check
+    
+    # Step 2: Decision logic based on checks
+    if (fraud_check.risk_score > 0.8) {
+      # High risk - require human review
+      memory.status = "fraud_review_required"
+      
+      review_decision = human_reviewer.review({
+        order: memory.order,
+        fraud_result: fraud_check,
+        message: "High-risk order detected. Please review."
+      })
+      
+      if (review_decision.approved == false) {
+        memory.status = "rejected_fraud"
+        customer_notifier.send({
+          type: "order_rejected",
+          reason: "fraud_detected",
+          order_id: memory.order.order_id
+        })
+        return
+      }
+    }
+    
+    # Step 3: Check inventory availability
+    if (inventory_check.available == false) {
+      memory.status = "out_of_stock"
+      customer_notifier.send({
+        type: "out_of_stock",
+        items: inventory_check.out_of_stock_items,
+        restock_date: inventory_check.estimated_restock_date,
+        order_id: memory.order.order_id
+      })
+      return
+    }
+    
+    # Step 4: Process payment (with compensation)
+    action {
+      payment_result = payment_processor.charge(memory.order)
+      memory.payment_result = payment_result
+      
+      if (payment_result.success == false) {
+        memory.status = "payment_failed"
+        customer_notifier.send({
+          type: "payment_failed",
+          error: payment_result.error_message,
+          order_id: memory.order.order_id
+        })
+        return
+      }
+    } compensate {
+      # If anything fails after payment, refund
+      payment_processor.refund(payment_result.transaction_id)
+      customer_notifier.send({
+        type: "order_cancelled_refunded",
+        order_id: memory.order.order_id
+      })
+    }
+    
+    # Step 5: Generate shipping label
+    action {
+      shipping_label = shipping_coordinator.create_label(memory.order)
+      memory.shipping_label = shipping_label
+    } compensate {
+      # Cancel shipping if something fails
+      shipping_coordinator.cancel_label(shipping_label.tracking_number)
+    }
+    
+    # Step 6: Final success notification
+    memory.status = "completed"
+    customer_notifier.send({
+      type: "order_confirmed",
+      order_id: memory.order.order_id,
+      tracking_number: shipping_label.tracking_number,
+      estimated_delivery: shipping_label.estimated_delivery
+    })
+  }
+  
+  # Global policies
+  policy {
+    on_error = "compensate_and_notify"
+    max_concurrent_orders = 100
+    rate_limit = "1000/minute"
+    cost_limit = "$2.00"
+    
+    # Circuit breaker for external services
+    circuit_breaker {
+      failure_threshold = 5
+      timeout = "60s"
+      half_open_requests = 3
+    }
+  }
+  
+  # Monitoring and observability
+  observability {
+    trace_all_steps = true
+    log_level = "info"
+    metrics = [
+      "order_processing_time",
+      "fraud_detection_accuracy",
+      "payment_success_rate",
+      "inventory_availability"
+    ]
+  }
+}
+
+# Export for use
+export swarm.ecommerce_order_processor

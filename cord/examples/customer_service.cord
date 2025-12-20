@@ -1,0 +1,169 @@
+// Example 3: Customer Service Routing Swarm
+// This demonstrates intelligent ticket routing with handoffs and escalation
+
+import "schemas/support.cord"
+import "protocols/handoff.cord"
+
+// Router agent that classifies tickets
+agent "ticket_router" {
+  model = "gpt-3.5-turbo"
+  role  = "Ticket Classification Specialist"
+  
+  interface {
+    input  = schema.SupportTicket
+    output = schema.TicketClassification
+  }
+  
+  constraints {
+    timeout = "10s"
+    retries = 2
+  }
+}
+
+// Billing specialist agent
+agent "billing_agent" {
+  model = "gpt-4"
+  role  = "Billing Support Specialist"
+  
+  interface {
+    input  = schema.SupportTicket
+    output = schema.Resolution
+  }
+  
+  constraints {
+    timeout = "30s"
+    budget  = "$1.00"
+  }
+  
+  tools = ["billing_system", "payment_gateway"]
+}
+
+// Technical support agent
+agent "tech_support" {
+  model = "gpt-4"
+  role  = "Technical Support Engineer"
+  
+  interface {
+    input  = schema.SupportTicket
+    output = schema.Resolution
+  }
+  
+  constraints {
+    timeout = "45s"
+    budget  = "$2.00"
+  }
+  
+  tools = ["system_logs", "diagnostics", "knowledge_base"]
+}
+
+// Sales agent
+agent "sales_agent" {
+  model = "gpt-4"
+  role  = "Sales Representative"
+  
+  interface {
+    input  = schema.SupportTicket
+    output = schema.Resolution
+  }
+  
+  constraints {
+    timeout = "30s"
+    budget  = "$1.50"
+  }
+  
+  tools = ["crm", "product_catalog"]
+}
+
+// Human supervisor for escalations
+agent "supervisor" {
+  type = "human"
+  role = "Customer Service Supervisor"
+  interface = "slack_webhook"
+  
+  interface {
+    input  = schema.EscalatedTicket
+    output = schema.Resolution
+  }
+  
+  constraints {
+    timeout = "4h"
+  }
+}
+
+// Customer service swarm with handoff protocol
+swarm "customer_service" {
+  memory {
+    ticket: schema.SupportTicket
+    classification: schema.TicketClassification
+    resolution: schema.Resolution
+    handoff_count: int
+  }
+
+  flow {
+    // Initialize handoff counter
+    memory.handoff_count = 0
+    
+    // Classify the ticket
+    memory.classification = ticket_router.classify(
+      ticket=memory.ticket
+    )
+    
+    // Route to appropriate agent
+    memory.classification.category match {
+      case "billing" => {
+        memory.resolution = billing_agent.handle(
+          ticket=memory.ticket
+        )
+      }
+      case "technical" => {
+        memory.resolution = tech_support.handle(
+          ticket=memory.ticket
+        )
+      }
+      case "sales" => {
+        memory.resolution = sales_agent.handle(
+          ticket=memory.ticket
+        )
+      }
+      case "escalation" => {
+        memory.resolution = supervisor.handle(
+          ticket=memory.ticket
+        )
+      }
+    }
+    
+    // Check if resolution is satisfactory
+    if memory.resolution.status == "needs_escalation" {
+      memory.handoff_count = memory.handoff_count + 1
+      
+      if memory.handoff_count > 3 {
+        // Too many handoffs, escalate to supervisor
+        memory.resolution = supervisor.handle(
+          ticket=memory.ticket,
+          context="Multiple handoffs exceeded"
+        )
+      }
+    }
+    
+    return memory.resolution
+  }
+
+  policy {
+    on_error = "escalate_to_human"
+    concurrency = 50
+    max_iterations = 5
+    rate_limit = "1000/minute"
+  }
+}
+
+// Define the handoff protocol
+protocol "handoff" {
+  type = "request_response"
+  
+  rules {
+    require_acknowledgment = true
+    max_handoffs = 3
+    timeout_per_handoff = "30s"
+    escalation_on_reject = true
+  }
+}

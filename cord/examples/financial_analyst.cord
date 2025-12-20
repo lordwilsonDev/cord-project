@@ -1,0 +1,129 @@
+// Example 1: Financial Analysis Swarm
+// This demonstrates a multi-agent investment analysis workflow
+
+import "schemas/market_data.cord"
+import "protocols/debate.cord"
+
+// Define the data analyst agent
+agent "financial_analyst" {
+  model     = "gpt-4-turbo"
+  role      = "Quantitative Financial Analyst"
+  
+  interface {
+    input  = schema.MarketData
+    output = schema.InvestmentThesis
+  }
+  
+  constraints {
+    timeout = "45s"
+    budget  = "$2.00"
+    retries = 3
+  }
+  
+  tools = ["calculator", "web_search", "financial_api"]
+}
+
+// Define the market data scraper
+agent "market_scraper" {
+  model = "gpt-3.5-turbo"
+  role  = "Market Data Collector"
+  
+  interface {
+    input  = schema.TickerSymbol
+    output = schema.MarketData
+  }
+  
+  constraints {
+    timeout = "30s"
+    retries = 5
+  }
+  
+  tools = ["yahoo_finance", "alpha_vantage"]
+}
+
+// Define the news sentiment analyzer
+agent "news_analyzer" {
+  model = "gpt-4"
+  role  = "News Sentiment Analyst"
+  
+  interface {
+    input  = schema.TickerSymbol
+    output = schema.SentimentReport
+  }
+  
+  constraints {
+    timeout = "40s"
+    budget  = "$1.50"
+  }
+  
+  tools = ["news_api", "sentiment_analysis"]
+}
+
+// Define the trade executor
+agent "trade_executor" {
+  model = "gpt-4"
+  role  = "Trade Execution Agent"
+  type  = "human"  // Requires human approval
+  
+  interface {
+    input  = schema.TradeOrder
+    output = schema.TradeConfirmation
+  }
+  
+  constraints {
+    timeout = "24h"  // Wait for human approval
+  }
+}
+
+// Define the investment committee swarm
+swarm "investment_committee" {
+  memory {
+    ticker: string
+    market_data: schema.MarketData
+    sentiment: schema.SentimentReport
+    thesis: schema.InvestmentThesis
+    decision: string
+  }
+
+  flow {
+    // Parallel data gathering
+    parallel {
+      memory.market_data = market_scraper.fetch(ticker=memory.ticker)
+      memory.sentiment = news_analyzer.analyze(ticker=memory.ticker)
+    }
+    
+    // Combine and analyze
+    memory.thesis = financial_analyst.analyze(
+      market_data=memory.market_data,
+      sentiment=memory.sentiment
+    )
+    
+    // Conditional routing based on recommendation
+    memory.thesis.recommendation match {
+      case "BUY"  => {
+        trade_executor.execute(
+          action="buy",
+          ticker=memory.ticker,
+          thesis=memory.thesis
+        )
+      }
+      case "SELL" => {
+        trade_executor.execute(
+          action="sell",
+          ticker=memory.ticker,
+          thesis=memory.thesis
+        )
+      }
+      case "HOLD" => {
+        memory.decision = "No action taken"
+      }
+    }
+  }
+
+  policy {
+    on_error   = "circuit_breaker"
+    concurrency = 5
+    max_iterations = 10
+    rate_limit = "100/minute"
+  }
+}

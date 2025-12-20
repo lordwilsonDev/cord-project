@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cord-system
+  labels:
+    name: cord-system
+    app: cord

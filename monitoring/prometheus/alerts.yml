@@ -1,0 +1,228 @@
+groups:
+  - name: cord_swarm_alerts
+    interval: 30s
+    rules:
+      - alert: HighSwarmFailureRate
+        expr: |
+          sum(rate(cord_swarm_executions_failed[5m])) / sum(rate(cord_swarm_executions_total[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High swarm failure rate detected"
+          description: "Swarm failure rate is {{ $value | humanizePercentage }} (threshold: 10%)"
+
+      - alert: SwarmExecutionStalled
+        expr: |
+          rate(cord_swarm_executions_total[5m]) == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "No swarm executions detected"
+          description: "No swarm executions have been recorded in the last 10 minutes"
+
+      - alert: LongRunningSwarm
+        expr: |
+          cord_swarm_execution_duration_seconds > 3600
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Swarm {{ $labels.swarm_name }} running for over 1 hour"
+          description: "Swarm {{ $labels.swarm_name }} has been running for {{ $value | humanizeDuration }}"
+
+  - name: cord_agent_alerts
+    interval: 30s
+    rules:
+      - alert: HighAgentErrorRate
+        expr: |
+          sum by (agent_name) (rate(cord_agent_errors_total[5m])) / sum by (agent_name) (rate(cord_agent_executions_total[5m])) > 0.2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High error rate for agent {{ $labels.agent_name }}"
+          description: "Agent {{ $labels.agent_name }} error rate is {{ $value | humanizePercentage }} (threshold: 20%)"
+
+      - alert: AgentTimeout
+        expr: |
+          rate(cord_agent_timeouts_total[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Agent {{ $labels.agent_name }} experiencing timeouts"
+          description: "Agent {{ $labels.agent_name }} timeout rate: {{ $value }} per second"
+
+      - alert: HighAgentRetryRate
+        expr: |
+          sum by (agent_name) (rate(cord_agent_retries_total[5m])) / sum by (agent_name) (rate(cord_agent_executions_total[5m])) > 0.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High retry rate for agent {{ $labels.agent_name }}"
+          description: "Agent {{ $labels.agent_name }} retry rate is {{ $value | humanizePercentage }} (threshold: 50%)"
+
+      - alert: SlowAgentExecution
+        expr: |
+          histogram_quantile(0.95, rate(cord_agent_duration_seconds_bucket[5m])) > 60
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Slow execution for agent {{ $labels.agent_name }}"
+          description: "Agent {{ $labels.agent_name }} p95 duration is {{ $value | humanizeDuration }} (threshold: 60s)"
+
+  - name: cord_cost_alerts
+    interval: 60s
+    rules:
+      - alert: HighCostRate
+        expr: |
+          sum(rate(cord_api_cost_total[1h])) * 3600 > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High API cost rate detected"
+          description: "Current cost rate is ${{ $value | humanize }}/hour (threshold: $10/hour)"
+
+      - alert: BudgetExceeded
+        expr: |
+          sum(increase(cord_api_cost_total[24h])) > 100
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Daily budget exceeded"
+          description: "Total cost in last 24h: ${{ $value | humanize }} (budget: $100)"
+
+      - alert: UnexpectedCostSpike
+        expr: |
+          rate(cord_api_cost_total[5m]) > 2 * rate(cord_api_cost_total[1h] offset 1h)
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Unexpected cost spike detected"
+          description: "Cost rate is {{ $value }}x higher than 1 hour ago"
+
+      - alert: ExpensiveAgent
+        expr: |
+          sum by (agent_name) (rate(cord_agent_cost_total[5m])) / sum by (agent_name) (rate(cord_agent_executions_total[5m])) > 1
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Expensive agent detected: {{ $labels.agent_name }}"
+          description: "Agent {{ $labels.agent_name }} costs ${{ $value | humanize }} per execution (threshold: $1)"
+
+  - name: cord_performance_alerts
+    interval: 30s
+    rules:
+      - alert: HighMemoryUsage
+        expr: |
+          (process_resident_memory_bytes / process_virtual_memory_max_bytes) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory usage detected"
+          description: "Memory usage is {{ $value | humanizePercentage }} (threshold: 80%)"
+
+      - alert: HighCPUUsage
+        expr: |
+          rate(process_cpu_seconds_total[5m]) > 0.8
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage detected"
+          description: "CPU usage is {{ $value | humanizePercentage }} (threshold: 80%)"
+
+      - alert: DatabaseConnectionPoolExhausted
+        expr: |
+          cord_db_connections_active / cord_db_connections_max > 0.9
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Database connection pool nearly exhausted"
+          description: "{{ $value | humanizePercentage }} of database connections in use (threshold: 90%)"
+
+      - alert: HighDatabaseLatency
+        expr: |
+          histogram_quantile(0.95, rate(cord_db_query_duration_seconds_bucket[5m])) > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High database query latency"
+          description: "p95 database query latency is {{ $value | humanizeDuration }} (threshold: 1s)"
+
+  - name: cord_circuit_breaker_alerts
+    interval: 30s
+    rules:
+      - alert: CircuitBreakerOpen
+        expr: |
+          cord_circuit_breaker_state == 2
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Circuit breaker open for {{ $labels.agent_name }}"
+          description: "Circuit breaker for agent {{ $labels.agent_name }} has been open for 5 minutes"
+
+      - alert: HighCircuitBreakerTripRate
+        expr: |
+          rate(cord_circuit_breaker_trips_total[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High circuit breaker trip rate"
+          description: "Circuit breaker trip rate: {{ $value }} per second"
+
+  - name: cord_system_alerts
+    interval: 30s
+    rules:
+      - alert: ServiceDown
+        expr: |
+          up{job="cord-runtime"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "CORD Runtime service is down"
+          description: "CORD Runtime service has been down for 1 minute"
+
+      - alert: HighErrorRate
+        expr: |
+          rate(cord_errors_total[5m]) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High error rate detected"
+          description: "Error rate is {{ $value }} per second (threshold: 1/s)"
+
+      - alert: RateLimitExceeded
+        expr: |
+          rate(cord_rate_limit_exceeded_total[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Rate limit exceeded"
+          description: "Rate limit exceeded {{ $value }} times per second"
+
+      - alert: DiskSpaceLow
+        expr: |
+          (node_filesystem_avail_bytes / node_filesystem_size_bytes) < 0.1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Low disk space on {{ $labels.instance }}"
+          description: "Only {{ $value | humanizePercentage }} disk space remaining"

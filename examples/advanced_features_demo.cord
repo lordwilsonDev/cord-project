@@ -1,0 +1,240 @@
+# Advanced CORD Features Demo
+# This example showcases all the advanced features added to CORD
+
+# Import schemas and protocols
+import schema.MarketData
+import schema.TradingSignal
+import protocol.consensus
+
+# Define agents with advanced constraints
+agent "market_analyzer" {
+  model = "gpt-4-turbo"
+  role = "Market Data Analyst"
+  
+  interface {
+    input = schema.MarketData
+    output = schema.TradingSignal
+  }
+  
+  constraints {
+    timeout = "45s"
+    budget = "$0.50"
+    retries = 3
+    max_concurrency = 5
+  }
+  
+  # Circuit breaker configuration
+  circuit_breaker {
+    failure_threshold = 5
+    timeout = 60
+  }
+  
+  # Rate limiting
+  rate_limit {
+    max_requests = 100
+    time_window = 60
+  }
+}
+
+agent "risk_assessor" {
+  model = "claude-3-sonnet"
+  role = "Risk Management Specialist"
+  
+  interface {
+    input = schema.TradingSignal
+    output = schema.RiskAssessment
+  }
+  
+  constraints {
+    timeout = "30s"
+    budget = "$0.30"
+    retries = 2
+  }
+  
+  # Sandbox execution for safety
+  sandbox {
+    enabled = true
+    network_enabled = false
+    max_memory_mb = 512
+  }
+}
+
+agent "compliance_officer" {
+  type = "human"
+  interface = "slack_webhook"
+  timeout = "24h"
+  
+  # Human-in-the-loop for critical decisions
+  approval_required = true
+}
+
+agent "trade_executor" {
+  model = "gpt-3.5-turbo"
+  role = "Trade Execution Agent"
+  
+  interface {
+    input = schema.ApprovedTrade
+    output = schema.ExecutionResult
+  }
+  
+  # MCP integration for external tools
+  mcp_server = "https://trading-api.example.com/mcp"
+  
+  # Identity and permissions
+  identity {
+    permissions = ["execute_trade", "read_portfolio"]
+    rotation_interval = 3600
+  }
+}
+
+# Define the trading swarm with advanced features
+swarm "intelligent_trading_system" {
+  
+  # Shared memory with persistence
+  memory {
+    ticker: string
+    market_data: schema.MarketData
+    signals: list<schema.TradingSignal>
+    risk_score: float
+    approved: bool
+    execution_result: schema.ExecutionResult
+  }
+  
+  # Main workflow with monitoring
+  flow {
+    # Parallel data gathering with rate limiting
+    parallel {
+      market_data = data_fetcher.fetch(ticker=memory.ticker)
+      news_sentiment = news_analyzer.analyze(ticker=memory.ticker)
+      technical_indicators = technical_agent.calculate(ticker=memory.ticker)
+    }
+    
+    # Combine data with caching
+    combined_data = merge(market_data, news_sentiment, technical_indicators)
+    memory.market_data = combined_data
+    
+    # Generate trading signals with circuit breaker protection
+    signals = parallel for data in [combined_data] {
+      market_analyzer.analyze(data)
+    }
+    memory.signals = signals
+    
+    # Risk assessment in sandbox
+    risk_assessment = risk_assessor.assess(signals=memory.signals)
+    memory.risk_score = risk_assessment.score
+    
+    # Conditional routing based on risk
+    risk_assessment.score match {
+      case score if score < 0.3 => {
+        # Low risk - auto-approve
+        memory.approved = true
+      }
+      case score if score < 0.7 => {
+        # Medium risk - require human approval
+        approval = compliance_officer.review({
+          signals: memory.signals,
+          risk: risk_assessment
+        })
+        memory.approved = approval.approved
+      }
+      case _ => {
+        # High risk - reject
+        memory.approved = false
+        logger.log("Trade rejected due to high risk")
+      }
+    }
+    
+    # Execute trade if approved
+    if memory.approved {
+      execution_result = trade_executor.execute({
+        signals: memory.signals,
+        risk_assessment: risk_assessment
+      })
+      memory.execution_result = execution_result
+    }
+  }
+  
+  # Advanced policies
+  policy {
+    # Error handling
+    on_error = "circuit_breaker"
+    
+    # Concurrency control
+    concurrency = 10
+    
+    # Budget enforcement
+    max_cost = "$5.00"
+    
+    # Timeout for entire swarm
+    max_duration = "5m"
+    
+    # Retry strategy
+    retry_policy {
+      max_attempts = 3
+      backoff = "exponential"
+      initial_delay = "1s"
+      max_delay = "60s"
+    }
+  }
+  
+  # Security policies
+  security {
+    # Require authentication
+    require_identity = true
+    
+    # Access control
+    allow_agents = ["market_analyzer", "risk_assessor", "trade_executor"]
+    
+    # Audit logging
+    audit_log = true
+  }
+  
+  # Monitoring and observability
+  monitoring {
+    # Enable dashboard
+    dashboard = true
+    dashboard_port = 8080
+    
+    # Metrics collection
+    metrics {
+      enabled = true
+      export_format = "prometheus"
+    }
+    
+    # Distributed tracing
+    tracing {
+      enabled = true
+      export_format = "jaeger"
+    }
+  }
+  
+  # Optimization settings
+  optimization {
+    # Auto-tune timeouts
+    auto_tune_timeouts = true
+    
+    # Enable caching
+    cache_responses = true
+    cache_ttl = "1h"
+    
+    # Anomaly detection
+    detect_anomalies = true
+  }
+}
+
+# Protocol for agent consensus
+protocol "trading_consensus" {
+  type = "voting"
+  participants = ["market_analyzer", "risk_assessor"]
+  threshold = 0.66
+  
+  rules {
+    require_unanimous_for_high_risk = true
+    timeout_per_vote = "30s"
+  }
+}
+
+# Connection with protocol
+connection (market_analyzer, risk_assessor) {
+  use protocol "trading_consensus"
+}

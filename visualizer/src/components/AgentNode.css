@@ -1,0 +1,91 @@
+.agent-node {
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+  border: 2px solid #4a9eff;
+  border-radius: 8px;
+  padding: 12px;
+  min-width: 200px;
+  box-shadow: 0 4px 12px rgba(74, 158, 255, 0.3);
+  transition: all 0.3s ease;
+}
+
+.agent-node:hover {
+  box-shadow: 0 6px 20px rgba(74, 158, 255, 0.5);
+  transform: translateY(-2px);
+}
+
+.agent-header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(74, 158, 255, 0.3);
+}
+
+.agent-icon {
+  font-size: 1.5rem;
+  margin-right: 8px;
+}
+
+.agent-name {
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: #4a9eff;
+}
+
+.agent-body {
+  font-size: 0.75rem;
+}
+
+.agent-info {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  padding: 2px 0;
+}
+
+.info-label {
+  color: #a0a0a0;
+  font-weight: 500;
+}
+
+.info-value {
+  color: #e0e0e0;
+  font-weight: 400;
+}
+
+.agent-progress {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(74, 158, 255, 0.3);
+}
+
+.progress-bar {
+  width: 100%;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #4a9eff 0%, #6bb0ff 100%);
+  transition: width 0.3s ease;
+  animation: shimmer 2s infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200px 0;
+  }
+  100% {
+    background-position: 200px 0;
+  }
+}
+
+.progress-text {
+  font-size: 0.7rem;
+  color: #4a9eff;
+  font-weight: 600;
+}

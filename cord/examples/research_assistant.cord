@@ -1,0 +1,121 @@
+// Example 2: Research Assistant Swarm
+// This demonstrates parallel research, fact-checking, and report generation
+
+import "schemas/research.cord"
+
+// Research agent that gathers information
+agent "researcher" {
+  model = "gpt-4-turbo"
+  role  = "Research Specialist"
+  
+  interface {
+    input  = schema.ResearchQuery
+    output = schema.ResearchFindings
+  }
+  
+  constraints {
+    timeout = "60s"
+    budget  = "$3.00"
+    retries = 3
+  }
+  
+  tools = ["web_search", "arxiv", "wikipedia", "scholar"]
+}
+
+// Fact checker agent
+agent "fact_checker" {
+  model = "gpt-4"
+  role  = "Fact Verification Specialist"
+  
+  interface {
+    input  = schema.ResearchFindings
+    output = schema.VerificationReport
+  }
+  
+  constraints {
+    timeout = "45s"
+    budget  = "$2.00"
+  }
+  
+  tools = ["fact_check_api", "web_search"]
+}
+
+// Report writer agent
+agent "writer" {
+  model = "gpt-4"
+  role  = "Technical Writer"
+  
+  interface {
+    input  = schema.VerifiedFindings
+    output = schema.ResearchReport
+  }
+  
+  constraints {
+    timeout = "90s"
+    budget  = "$4.00"
+  }
+}
+
+// Editor agent for final review
+agent "editor" {
+  model = "gpt-4"
+  role  = "Senior Editor"
+  
+  interface {
+    input  = schema.ResearchReport
+    output = schema.FinalReport
+  }
+  
+  constraints {
+    timeout = "60s"
+    budget  = "$2.50"
+  }
+}
+
+// Research swarm with saga pattern for error handling
+swarm "research_team" {
+  memory {
+    query: string
+    sources: list<string>
+    findings: list<schema.ResearchFindings>
+    verified: schema.VerifiedFindings
+    draft: schema.ResearchReport
+    final: schema.FinalReport
+  }
+
+  flow {
+    // Parallel research across multiple sources
+    memory.findings = parallel {
+      for source in memory.sources {
+        researcher.investigate(
+          query=memory.query,
+          source=source
+        )
+      }
+    }
+    
+    // Fact check all findings
+    memory.verified = fact_checker.verify(
+      findings=memory.findings
+    )
+    
+    // Write the report
+    memory.draft = writer.compose(
+      verified_data=memory.verified
+    )
+    
+    // Final editorial review
+    memory.final = editor.review(
+      draft=memory.draft
+    )
+    
+    return memory.final
+  }
+
+  policy {
+    on_error = "retry_with_backoff"
+    concurrency = 10
+    max_iterations = 5
+    circuit_breaker = "5_errors_per_minute"
+  }
+}

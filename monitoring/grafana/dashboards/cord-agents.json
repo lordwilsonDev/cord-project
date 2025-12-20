@@ -1,0 +1,101 @@
+{
+  "dashboard": {
+    "title": "CORD Agents Performance",
+    "tags": ["cord", "agents"],
+    "timezone": "browser",
+    "panels": [
+      {
+        "id": 1,
+        "title": "Agent Execution Count",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rate(cord_agent_executions_total[5m])",
+            "legendFormat": "{{agent_name}}"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}
+      },
+      {
+        "id": 2,
+        "title": "Agent Success Rate",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "sum by (agent_name) (rate(cord_agent_executions_success[5m])) / sum by (agent_name) (rate(cord_agent_executions_total[5m])) * 100",
+            "legendFormat": "{{agent_name}}"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}
+      },
+      {
+        "id": 3,
+        "title": "Agent Duration (p50, p95, p99)",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.50, rate(cord_agent_duration_seconds_bucket[5m]))",
+            "legendFormat": "p50 - {{agent_name}}"
+          },
+          {
+            "expr": "histogram_quantile(0.95, rate(cord_agent_duration_seconds_bucket[5m]))",
+            "legendFormat": "p95 - {{agent_name}}"
+          },
+          {
+            "expr": "histogram_quantile(0.99, rate(cord_agent_duration_seconds_bucket[5m]))",
+            "legendFormat": "p99 - {{agent_name}}"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 24, "x": 0, "y": 8}
+      },
+      {
+        "id": 4,
+        "title": "Agent Token Usage",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rate(cord_agent_tokens_total[5m])",
+            "legendFormat": "{{agent_name}} - {{token_type}}"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16}
+      },
+      {
+        "id": 5,
+        "title": "Agent Cost per Execution",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rate(cord_agent_cost_total[5m]) / rate(cord_agent_executions_total[5m])",
+            "legendFormat": "{{agent_name}}"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16}
+      },
+      {
+        "id": 6,
+        "title": "Agent Retry Rate",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rate(cord_agent_retries_total[5m])",
+            "legendFormat": "{{agent_name}}"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 24}
+      },
+      {
+        "id": 7,
+        "title": "Agent Timeout Rate",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "rate(cord_agent_timeouts_total[5m])",
+            "legendFormat": "{{agent_name}}"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 24}
+      }
+    ]
+  }
+}

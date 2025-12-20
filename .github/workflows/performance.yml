@@ -1,0 +1,306 @@
+name: Performance Testing
+
+on:
+  schedule:
+    - cron: '0 2 * * *'  # Daily at 2 AM
+  workflow_dispatch:
+
+jobs:
+  # Job 1: Load Testing
+  load-test:
+    name: Load Testing
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install locust requests
+
+      - name: Create Locust test file
+        run: |
+          cat > locustfile.py << 'EOF'
+          from locust import HttpUser, task, between
+          import json
+
+          class CORDUser(HttpUser):
+              wait_time = between(1, 3)
+              
+              @task(3)
+              def compile_swarm(self):
+                  self.client.post("/api/compile", json={
+                      "code": "agent 'test' { model = 'gpt-4' }"
+                  })
+              
+              @task(2)
+              def validate_swarm(self):
+                  self.client.post("/api/validate", json={
+                      "code": "swarm 'test' { flow { } }"
+                  })
+              
+              @task(1)
+              def get_metrics(self):
+                  self.client.get("/api/metrics")
+              
+              @task(1)
+              def health_check(self):
+                  self.client.get("/api/health")
+          EOF
+
+      - name: Run load test
+        run: |
+          locust -f locustfile.py \
+            --host=https://staging.cord-lang.org \
+            --users=100 \
+            --spawn-rate=10 \
+            --run-time=5m \
+            --headless \
+            --html=load-test-report.html \
+            --csv=load-test
+
+      - name: Upload results
+        uses: actions/upload-artifact@v3
+        with:
+          name: load-test-results
+          path: |
+            load-test-report.html
+            load-test_*.csv
+
+  # Job 2: Benchmark Tests
+  benchmark:
+    name: Benchmark Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest pytest-benchmark
+
+      - name: Run benchmarks
+        run: |
+          pytest tests/benchmarks/ \
+            --benchmark-only \
+            --benchmark-json=benchmark-results.json
+
+      - name: Compare with baseline
+        run: |
+          python << 'EOF'
+          import json
+          import sys
+          
+          with open('benchmark-results.json') as f:
+              results = json.load(f)
+          
+          # Check for performance regressions
+          for benchmark in results['benchmarks']:
+              name = benchmark['name']
+              mean = benchmark['stats']['mean']
+              
+              # Define thresholds (in seconds)
+              thresholds = {
+                  'test_parse_agent': 0.01,
+                  'test_validate_swarm': 0.05,
+                  'test_compile_large_swarm': 0.5,
+              }
+              
+              if name in thresholds and mean > thresholds[name]:
+                  print(f"❌ Performance regression in {name}: {mean:.4f}s > {thresholds[name]}s")
+                  sys.exit(1)
+              else:
+                  print(f"✅ {name}: {mean:.4f}s")
+          EOF
+
+      - name: Upload benchmark results
+        uses: actions/upload-artifact@v3
+        with:
+          name: benchmark-results
+          path: benchmark-results.json
+
+  # Job 3: Memory Profiling
+  memory-profile:
+    name: Memory Profiling
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install memory-profiler matplotlib
+
+      - name: Run memory profiling
+        run: |
+          python -m memory_profiler tests/profile_memory.py > memory-profile.txt
+
+      - name: Check memory usage
+        run: |
+          MAX_MEMORY_MB=500
+          PEAK_MEMORY=$(grep "peak memory" memory-profile.txt | awk '{print $4}' | sed 's/MiB//')
+          
+          if (( $(echo "$PEAK_MEMORY > $MAX_MEMORY_MB" | bc -l) )); then
+            echo "❌ Memory usage too high: ${PEAK_MEMORY}MB > ${MAX_MEMORY_MB}MB"
+            exit 1
+          else
+            echo "✅ Memory usage OK: ${PEAK_MEMORY}MB"
+          fi
+
+      - name: Upload memory profile
+        uses: actions/upload-artifact@v3
+        with:
+          name: memory-profile
+          path: memory-profile.txt
+
+  # Job 4: Database Performance
+  db-performance:
+    name: Database Performance
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: testpass
+          POSTGRES_DB: cord_test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pgbench
+
+      - name: Initialize database
+        env:
+          DATABASE_URL: postgresql://postgres:testpass@localhost:5432/cord_test
+        run: |
+          python << 'EOF'
+          import psycopg2
+          from cord.runtime.state_manager import StateManager
+          
+          # Initialize schema
+          conn = psycopg2.connect("postgresql://postgres:testpass@localhost:5432/cord_test")
+          with open('deployment/init-db.sql') as f:
+              conn.cursor().execute(f.read())
+          conn.commit()
+          EOF
+
+      - name: Run database benchmarks
+        env:
+          DATABASE_URL: postgresql://postgres:testpass@localhost:5432/cord_test
+        run: |
+          python << 'EOF'
+          import time
+          import psycopg2
+          
+          conn = psycopg2.connect("postgresql://postgres:testpass@localhost:5432/cord_test")
+          cur = conn.cursor()
+          
+          # Test 1: Insert performance
+          start = time.time()
+          for i in range(1000):
+              cur.execute(
+                  "INSERT INTO executions (swarm_id, status) VALUES (%s, %s)",
+                  (f"swarm-{i}", "running")
+              )
+          conn.commit()
+          insert_time = time.time() - start
+          print(f"Insert 1000 records: {insert_time:.2f}s ({1000/insert_time:.0f} ops/s)")
+          
+          # Test 2: Query performance
+          start = time.time()
+          for i in range(100):
+              cur.execute("SELECT * FROM executions WHERE status = 'running' LIMIT 10")
+              cur.fetchall()
+          query_time = time.time() - start
+          print(f"100 queries: {query_time:.2f}s ({100/query_time:.0f} ops/s)")
+          
+          # Thresholds
+          assert insert_time < 5.0, f"Insert too slow: {insert_time}s"
+          assert query_time < 1.0, f"Query too slow: {query_time}s"
+          EOF
+
+  # Job 5: Report Results
+  report:
+    name: Generate Performance Report
+    runs-on: ubuntu-latest
+    needs: [load-test, benchmark, memory-profile, db-performance]
+    if: always()
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v3
+
+      - name: Generate report
+        run: |
+          cat > performance-report.md << 'EOF'
+          # Performance Test Report
+          
+          **Date:** $(date)
+          **Commit:** ${{ github.sha }}
+          
+          ## Summary
+          
+          - Load Test: ${{ needs.load-test.result }}
+          - Benchmarks: ${{ needs.benchmark.result }}
+          - Memory Profile: ${{ needs.memory-profile.result }}
+          - Database Performance: ${{ needs.db-performance.result }}
+          
+          ## Details
+          
+          See attached artifacts for detailed results.
+          EOF
+
+      - name: Upload report
+        uses: actions/upload-artifact@v3
+        with:
+          name: performance-report
+          path: performance-report.md
+
+      - name: Comment on PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v6
+        with:
+          script: |
+            const fs = require('fs');
+            const report = fs.readFileSync('performance-report.md', 'utf8');
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: report
+            });

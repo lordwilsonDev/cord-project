@@ -1,0 +1,125 @@
+{
+  "dashboard": {
+    "title": "CORD Cost Analysis",
+    "tags": ["cord", "costs"],
+    "timezone": "browser",
+    "panels": [
+      {
+        "id": 1,
+        "title": "Total Cost (Last 24h)",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "sum(increase(cord_api_cost_total[24h]))"
+          }
+        ],
+        "gridPos": {"h": 4, "w": 6, "x": 0, "y": 0}
+      },
+      {
+        "id": 2,
+        "title": "Cost per Hour",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "sum(rate(cord_api_cost_total[1h])) * 3600"
+          }
+        ],
+        "gridPos": {"h": 4, "w": 6, "x": 6, "y": 0}
+      },
+      {
+        "id": 3,
+        "title": "Projected Monthly Cost",
+        "type": "stat",
+        "targets": [
+          {
+            "expr": "sum(rate(cord_api_cost_total[24h])) * 3600 * 24 * 30"
+          }
+        ],
+        "gridPos": {"h": 4, "w": 6, "x": 12, "y": 0}
+      },
+      {
+        "id": 4,
+        "title": "Budget Utilization",
+        "type": "gauge",
+        "targets": [
+          {
+            "expr": "(sum(increase(cord_api_cost_total[24h])) / 100) * 100"
+          }
+        ],
+        "gridPos": {"h": 4, "w": 6, "x": 18, "y": 0}
+      },
+      {
+        "id": 5,
+        "title": "Cost Over Time",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "sum(rate(cord_api_cost_total[5m])) * 3600",
+            "legendFormat": "Cost per Hour"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 24, "x": 0, "y": 4}
+      },
+      {
+        "id": 6,
+        "title": "Cost by Model",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "sum by (model) (rate(cord_api_cost_total[5m])) * 3600",
+            "legendFormat": "{{model}}"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 12}
+      },
+      {
+        "id": 7,
+        "title": "Cost by Swarm",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "sum by (swarm_name) (rate(cord_api_cost_total[5m])) * 3600",
+            "legendFormat": "{{swarm_name}}"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 12}
+      },
+      {
+        "id": 8,
+        "title": "Cost by Agent",
+        "type": "table",
+        "targets": [
+          {
+            "expr": "sum by (agent_name) (increase(cord_agent_cost_total[24h]))",
+            "format": "table"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 20}
+      },
+      {
+        "id": 9,
+        "title": "Token Usage by Model",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "sum by (model) (rate(cord_agent_tokens_total[5m]))",
+            "legendFormat": "{{model}}"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 20}
+      },
+      {
+        "id": 10,
+        "title": "Cost Efficiency (Cost per Execution)",
+        "type": "graph",
+        "targets": [
+          {
+            "expr": "sum by (swarm_name) (rate(cord_api_cost_total[5m])) / sum by (swarm_name) (rate(cord_swarm_executions_total[5m]))",
+            "legendFormat": "{{swarm_name}}"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 24, "x": 0, "y": 28}
+      }
+    ]
+  }
+}

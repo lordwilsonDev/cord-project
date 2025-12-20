@@ -1,0 +1,73 @@
+# Simple Research Swarm Demo
+agent "researcher" {
+  model = "gpt-4"
+  role = "Research Specialist"
+  
+  interface {
+    input = schema.Topic
+    output = schema.ResearchData
+  }
+  
+  constraints {
+    timeout = "30s"
+    budget = "$0.50"
+    retries = 2
+  }
+}
+
+agent "analyzer" {
+  model = "gpt-4"
+  role = "Data Analyst"
+  
+  interface {
+    input = schema.ResearchData
+    output = schema.Analysis
+  }
+  
+  constraints {
+    timeout = "45s"
+    budget = "$0.75"
+    retries = 3
+  }
+}
+
+agent "writer" {
+  model = "gpt-4"
+  role = "Technical Writer"
+  
+  interface {
+    input = schema.Analysis
+    output = schema.Report
+  }
+  
+  constraints {
+    timeout = "60s"
+    budget = "$1.00"
+    retries = 2
+  }
+}
+
+swarm "research_pipeline" {
+  memory {
+    topic: string
+    data: schema.ResearchData
+    analysis: schema.Analysis
+    report: schema.Report
+  }
+  
+  flow {
+    # Sequential pipeline
+    data = researcher.research(topic=memory.topic)
+    analysis = analyzer.analyze(data=data)
+    report = writer.write(analysis=analysis)
+    
+    # Store final result
+    memory.report = report
+  }
+  
+  policy {
+    on_error = "retry_with_backoff"
+    max_retries = 3
+    total_budget = "$2.50"
+  }
+}

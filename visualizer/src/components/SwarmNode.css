@@ -1,0 +1,54 @@
+.swarm-node {
+  background: linear-gradient(135deg, #2e1a1a 0%, #3e1621 100%);
+  border: 2px solid #ff6b6b;
+  border-radius: 12px;
+  padding: 16px;
+  min-width: 220px;
+  box-shadow: 0 4px 12px rgba(255, 107, 107, 0.3);
+  transition: all 0.3s ease;
+}
+
+.swarm-node:hover {
+  box-shadow: 0 6px 20px rgba(255, 107, 107, 0.5);
+  transform: translateY(-2px);
+}
+
+.swarm-header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 107, 107, 0.3);
+}
+
+.swarm-icon {
+  font-size: 1.8rem;
+  margin-right: 10px;
+}
+
+.swarm-name {
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: #ff6b6b;
+}
+
+.swarm-body {
+  font-size: 0.8rem;
+}
+
+.swarm-stat {
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+  padding: 4px 0;
+}
+
+.stat-icon {
+  margin-right: 8px;
+  font-size: 1rem;
+}
+
+.stat-value {
+  color: #e0e0e0;
+  font-weight: 500;
+}

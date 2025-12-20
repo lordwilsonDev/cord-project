@@ -1,0 +1,73 @@
+{
+  "name": "cord-language",
+  "displayName": "CORD Language Support",
+  "description": "Syntax highlighting and language support for CORD (Coordination of Resilient Decentralized Intelligence)",
+  "version": "0.1.0",
+  "publisher": "cord-lang",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "cord",
+        "aliases": [
+          "CORD",
+          "cord"
+        ],
+        "extensions": [
+          ".cord"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./icons/cord-icon.png",
+          "dark": "./icons/cord-icon.png"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "cord",
+        "scopeName": "source.cord",
+        "path": "./syntaxes/cord.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "cord",
+        "path": "./snippets/cord.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "cord.validate",
+        "title": "CORD: Validate Swarm"
+      },
+      {
+        "command": "cord.visualize",
+        "title": "CORD: Visualize Swarm"
+      },
+      {
+        "command": "cord.run",
+        "title": "CORD: Run Swarm"
+      }
+    ]
+  },
+  "activationEvents": [
+    "onLanguage:cord"
+  ],
+  "main": "./out/extension.js",
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^18.0.0",
+    "@types/vscode": "^1.80.0",
+    "typescript": "^5.0.0"
+  }
+}

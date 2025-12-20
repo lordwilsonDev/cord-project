@@ -1,0 +1,164 @@
+// Example 4: Code Generation Swarm with Testing and Fixing
+// This demonstrates iterative code generation with saga pattern
+
+import "schemas/code.cord"
+
+// Architect agent that designs the solution
+agent "architect" {
+  model = "gpt-4"
+  role  = "Software Architect"
+  
+  interface {
+    input  = schema.Requirements
+    output = schema.Architecture
+  }
+  
+  constraints {
+    timeout = "60s"
+    budget  = "$3.00"
+  }
+}
+
+// Implementer agent that writes code
+agent "implementer" {
+  model = "gpt-4-turbo"
+  role  = "Software Engineer"
+  
+  interface {
+    input  = schema.Architecture
+    output = schema.CodeArtifact
+  }
+  
+  constraints {
+    timeout = "90s"
+    budget  = "$4.00"
+  }
+  
+  tools = ["code_editor", "git", "file_system"]
+}
+
+// Tester agent that runs tests
+agent "tester" {
+  model = "gpt-4"
+  role  = "QA Engineer"
+  
+  interface {
+    input  = schema.CodeArtifact
+    output = schema.TestResults
+  }
+  
+  constraints {
+    timeout = "120s"
+    budget  = "$2.00"
+  }
+  
+  tools = ["pytest", "docker", "test_runner"]
+}
+
+// Fixer agent that debugs issues
+agent "debugger" {
+  model = "gpt-4"
+  role  = "Debug Specialist"
+  
+  interface {
+    input  = schema.TestResults
+    output = schema.CodeFix
+  }
+  
+  constraints {
+    timeout = "60s"
+    budget  = "$3.00"
+  }
+  
+  tools = ["debugger", "code_editor", "git"]
+}
+
+// Code reviewer agent
+agent "reviewer" {
+  model = "gpt-4"
+  role  = "Senior Code Reviewer"
+  
+  interface {
+    input  = schema.CodeArtifact
+    output = schema.ReviewReport
+  }
+  
+  constraints {
+    timeout = "45s"
+    budget  = "$2.00"
+  }
+}
+
+// Code generation swarm with saga pattern
+swarm "dev_team" {
+  memory {
+    requirements: schema.Requirements
+    architecture: schema.Architecture
+    code: schema.CodeArtifact
+    test_results: schema.TestResults
+    review: schema.ReviewReport
+    iteration: int
+    max_iterations: int
+  }
+
+  flow {
+    // Initialize
+    memory.iteration = 0
+    memory.max_iterations = 5
+    
+    // Design phase
+    memory.architecture = architect.design(
+      requirements=memory.requirements
+    )
+    
+    // Implementation loop with testing
+    while memory.iteration < memory.max_iterations {
+      // Implement the code
+      memory.code = implementer.write(
+        architecture=memory.architecture
+      )
+      
+      // Run tests
+      memory.test_results = tester.run_tests(
+        code=memory.code
+      )
+      
+      // Check if tests pass
+      if memory.test_results.all_passed == true {
+        // Tests passed, proceed to review
+        memory.review = reviewer.review(
+          code=memory.code
+        )
+        
+        if memory.review.approved == true {
+          // Success! Exit loop
+          return memory.code
+        }
+      }
+      
+      // Tests failed or review rejected, debug and fix
+      fix = debugger.fix(
+        code=memory.code,
+        test_results=memory.test_results
+      )
+      
+      // Apply the fix
+      memory.code = implementer.apply_fix(
+        code=memory.code,
+        fix=fix
+      )
+      
+      memory.iteration = memory.iteration + 1
+    }
+    
+    // Max iterations reached, return best effort
+    return memory.code
+  }
+
+  policy {
+    on_error = "rollback_and_retry"
+    concurrency = 1  // Sequential for code generation
+    max_iterations = 5
+    circuit_breaker = "3_errors_per_minute"
+  }
+}

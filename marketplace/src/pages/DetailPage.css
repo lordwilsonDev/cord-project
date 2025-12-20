@@ -1,0 +1,292 @@
+.detail-page {
+  padding: 20px 0;
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #667eea;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 30px;
+  transition: all 0.2s;
+}
+
+.back-link:hover {
+  gap: 12px;
+}
+
+.detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 40px;
+  margin-bottom: 30px;
+}
+
+.detail-title-section {
+  flex: 1;
+}
+
+.detail-title {
+  font-size: 42px;
+  font-weight: 800;
+  margin-bottom: 15px;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+
+.verified-badge-large {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.detail-description {
+  font-size: 18px;
+  color: #888;
+  line-height: 1.6;
+  margin-bottom: 20px;
+}
+
+.detail-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  color: #666;
+}
+
+.meta-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.meta-divider {
+  color: #333;
+}
+
+.detail-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  align-items: flex-end;
+}
+
+.btn-large {
+  padding: 14px 28px;
+  font-size: 16px;
+}
+
+.btn-small {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.detail-price {
+  font-size: 24px;
+  font-weight: 700;
+  color: #667eea;
+}
+
+.detail-tags {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 40px;
+}
+
+.tag-large {
+  font-size: 13px;
+  color: #888;
+  background: rgba(255, 255, 255, 0.05);
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid #2a2a2a;
+}
+
+.detail-content {
+  background: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 40px;
+}
+
+.tabs {
+  display: flex;
+  border-bottom: 1px solid #2a2a2a;
+  background: #0a0a0a;
+}
+
+.tab {
+  padding: 15px 25px;
+  background: transparent;
+  border: none;
+  color: #888;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+}
+
+.tab:hover {
+  color: #e0e0e0;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.tab.active {
+  color: #667eea;
+  border-bottom-color: #667eea;
+}
+
+.tab-content {
+  padding: 0;
+}
+
+.code-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.code-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px 20px;
+  background: #0a0a0a;
+  border-bottom: 1px solid #2a2a2a;
+}
+
+.code-title {
+  font-family: 'Monaco', 'Menlo', monospace;
+  font-size: 13px;
+  color: #888;
+}
+
+.readme-section {
+  padding: 30px;
+  color: #e0e0e0;
+  line-height: 1.8;
+}
+
+.readme-section h1 {
+  font-size: 32px;
+  margin-bottom: 20px;
+  color: #e0e0e0;
+}
+
+.readme-section h2 {
+  font-size: 24px;
+  margin: 30px 0 15px;
+  color: #e0e0e0;
+}
+
+.readme-section h3 {
+  font-size: 20px;
+  margin: 25px 0 12px;
+  color: #e0e0e0;
+}
+
+.readme-section p {
+  margin-bottom: 15px;
+  color: #888;
+}
+
+.readme-section ul {
+  margin: 15px 0;
+  padding-left: 25px;
+}
+
+.readme-section li {
+  margin-bottom: 8px;
+  color: #888;
+}
+
+.readme-section code {
+  background: #0a0a0a;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: 'Monaco', 'Menlo', monospace;
+  font-size: 13px;
+  color: #667eea;
+}
+
+.swarm-info,
+.agent-info {
+  background: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  border-radius: 12px;
+  padding: 30px;
+}
+
+.swarm-info h3,
+.agent-info h3 {
+  font-size: 20px;
+  margin-bottom: 20px;
+  color: #e0e0e0;
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 20px;
+}
+
+.info-item {
+  background: #0a0a0a;
+  padding: 20px;
+  border-radius: 8px;
+  border: 1px solid #2a2a2a;
+}
+
+.info-label {
+  font-size: 12px;
+  color: #666;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 8px;
+}
+
+.info-value {
+  font-size: 20px;
+  font-weight: 600;
+  color: #667eea;
+}
+
+@media (max-width: 768px) {
+  .detail-header {
+    flex-direction: column;
+  }
+
+  .detail-actions {
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .detail-title {
+    font-size: 32px;
+  }
+
+  .tabs {
+    overflow-x: auto;
+  }
+}

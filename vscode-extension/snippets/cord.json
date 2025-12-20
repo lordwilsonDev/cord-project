@@ -1,0 +1,117 @@
+{
+  "Agent Definition": {
+    "prefix": "agent",
+    "body": [
+      "agent \"${1:agent_name}\" {",
+      "  model = \"${2:gpt-4}\"  ",
+      "  role = \"${3:Assistant}\"",
+      "  ",
+      "  interface {",
+      "    input = ${4:schema.Input}",
+      "    output = ${5:schema.Output}",
+      "  }",
+      "  ",
+      "  constraints {",
+      "    timeout = \"${6:30s}\"",
+      "    budget = \"${7:\\$1.00}\"",
+      "    retries = ${8:3}",
+      "  }",
+      "}"
+    ],
+    "description": "Create a new agent definition"
+  },
+  "Swarm Definition": {
+    "prefix": "swarm",
+    "body": [
+      "swarm \"${1:swarm_name}\" {",
+      "  memory {",
+      "    ${2:data}: ${3:string}",
+      "  }",
+      "  ",
+      "  flow {",
+      "    ${4:result} = ${5:agent}.${6:method}(${7:input})",
+      "  }",
+      "  ",
+      "  policy {",
+      "    on_error = \"${8:retry}\"",
+      "    concurrency = ${9:10}",
+      "  }",
+      "}"
+    ],
+    "description": "Create a new swarm definition"
+  },
+  "Protocol Definition": {
+    "prefix": "protocol",
+    "body": [
+      "protocol \"${1:protocol_name}\" {",
+      "  type = \"${2:turn_based}\"",
+      "  rounds = ${3:5}",
+      "  ",
+      "  rules {",
+      "    ${4:rule_name} = ${5:true}",
+      "  }",
+      "}"
+    ],
+    "description": "Create a new protocol definition"
+  },
+  "Schema Definition": {
+    "prefix": "schema",
+    "body": [
+      "schema ${1:SchemaName} {",
+      "  ${2:field_name}: ${3:string}",
+      "}"
+    ],
+    "description": "Create a new schema definition"
+  },
+  "Parallel Execution": {
+    "prefix": "parallel",
+    "body": [
+      "parallel {",
+      "  ${1:result1} = ${2:agent1}.${3:method}(${4:input})",
+      "  ${5:result2} = ${6:agent2}.${7:method}(${8:input})",
+      "}"
+    ],
+    "description": "Execute agents in parallel"
+  },
+  "Conditional Flow": {
+    "prefix": "match",
+    "body": [
+      "${1:value} match {",
+      "  case \"${2:option1}\" => ${3:action1}",
+      "  case \"${4:option2}\" => ${5:action2}",
+      "  case _ => ${6:default_action}",
+      "}"
+    ],
+    "description": "Pattern matching for conditional flow"
+  },
+  "Connection with Protocol": {
+    "prefix": "connection",
+    "body": [
+      "connection (${1:agent1}, ${2:agent2}) {",
+      "  use protocol \"${3:protocol_name}\"",
+      "}"
+    ],
+    "description": "Define connection between agents with protocol"
+  },
+  "Loop": {
+    "prefix": "for",
+    "body": [
+      "for ${1:item} in ${2:items} {",
+      "  ${3:result} = ${4:agent}.${5:method}(${1:item})",
+      "}"
+    ],
+    "description": "Loop over items"
+  },
+  "Retry Policy": {
+    "prefix": "retry",
+    "body": [
+      "retry_policy {",
+      "  max_attempts = ${1:3}",
+      "  backoff = \"${2:exponential}\"",
+      "  initial_delay = \"${3:1s}\"",
+      "  max_delay = \"${4:60s}\"",
+      "}"
+    ],
+    "description": "Define retry policy"
+  }
+}

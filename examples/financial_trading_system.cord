@@ -1,0 +1,763 @@
+# Algorithmic Trading System with CORD
+# A production-grade automated trading system with risk management
+# WARNING: For demonstration purposes only - not financial advice
+
+# ============================================================================
+# DATA SCHEMAS
+# ============================================================================
+
+schema MarketData {
+  symbol: string
+  price: float
+  volume: int
+  timestamp: string
+  bid: float
+  ask: float
+  high_24h: float
+  low_24h: float
+  change_percent: float
+}
+
+schema TechnicalIndicators {
+  symbol: string
+  rsi: float              # Relative Strength Index (0-100)
+  macd: float             # Moving Average Convergence Divergence
+  macd_signal: float
+  bollinger_upper: float
+  bollinger_lower: float
+  sma_20: float           # Simple Moving Average 20-day
+  sma_50: float           # Simple Moving Average 50-day
+  ema_12: float           # Exponential Moving Average 12-day
+  ema_26: float           # Exponential Moving Average 26-day
+  volume_sma: float
+  atr: float              # Average True Range (volatility)
+}
+
+schema SentimentAnalysis {
+  symbol: string
+  overall_sentiment: float  # -1.0 (bearish) to 1.0 (bullish)
+  news_sentiment: float
+  social_sentiment: float
+  analyst_ratings: map<string, int>  # buy, hold, sell counts
+  confidence: float
+  sources_analyzed: int
+}
+
+schema FundamentalData {
+  symbol: string
+  pe_ratio: float?
+  market_cap: float
+  revenue_growth: float?
+  profit_margin: float?
+  debt_to_equity: float?
+  earnings_date: string?
+  analyst_target: float?
+}
+
+schema TradingSignal {
+  symbol: string
+  action: string          # "BUY", "SELL", "HOLD"
+  confidence: float       # 0.0 to 1.0
+  reasoning: string
+  entry_price: float?
+  target_price: float?
+  stop_loss: float?
+  position_size: float?   # Percentage of portfolio
+  time_horizon: string    # "short", "medium", "long"
+  risk_score: float       # 0.0 (low) to 1.0 (high)
+}
+
+schema RiskAssessment {
+  symbol: string
+  portfolio_risk: float
+  position_risk: float
+  var_95: float           # Value at Risk (95% confidence)
+  max_drawdown: float
+  sharpe_ratio: float?
+  approved: bool
+  warnings: list<string>
+  max_position_size: float
+}
+
+schema TradeOrder {
+  order_id: string
+  symbol: string
+  action: string          # "BUY" or "SELL"
+  quantity: int
+  order_type: string      # "MARKET", "LIMIT", "STOP_LOSS"
+  limit_price: float?
+  stop_price: float?
+  time_in_force: string   # "GTC", "DAY", "IOC"
+  status: string          # "PENDING", "FILLED", "CANCELLED"
+}
+
+schema TradeExecution {
+  order_id: string
+  symbol: string
+  executed_price: float
+  executed_quantity: int
+  commission: float
+  timestamp: string
+  success: bool
+  error_message: string?
+}
+
+schema PortfolioState {
+  total_value: float
+  cash_balance: float
+  positions: map<string, Position>
+  daily_pnl: float
+  total_pnl: float
+}
+
+schema Position {
+  symbol: string
+  quantity: int
+  avg_cost: float
+  current_price: float
+  market_value: float
+  unrealized_pnl: float
+  unrealized_pnl_percent: float
+}
+
+# ============================================================================
+# AGENT DEFINITIONS
+# ============================================================================
+
+agent "market_data_collector" {
+  model = "gpt-4-turbo"
+  role = "Market Data Specialist"
+  
+  interface {
+    input = list<string>  # List of symbols
+    output = map<string, schema.MarketData>
+  }
+  
+  constraints {
+    timeout = "15s"
+    budget = "$0.20"
+    retries = 3
+  }
+  
+  tools = [
+    "fetch_real_time_quotes",
+    "get_historical_data",
+    "stream_market_data"
+  ]
+}
+
+agent "technical_analyst" {
+  model = "gpt-4-turbo"
+  role = "Technical Analysis Expert"
+  
+  interface {
+    input = schema.MarketData
+    output = schema.TechnicalIndicators
+  }
+  
+  constraints {
+    timeout = "20s"
+    budget = "$0.40"
+    retries = 2
+  }
+  
+  tools = [
+    "calculate_indicators",
+    "identify_patterns",
+    "analyze_volume"
+  ]
+  
+  system_prompt = """
+  You are an expert technical analyst. Calculate and interpret:
+  - Momentum indicators (RSI, MACD)
+  - Trend indicators (Moving Averages)
+  - Volatility indicators (Bollinger Bands, ATR)
+  - Volume analysis
+  
+  Provide objective, data-driven analysis.
+  """
+}
+
+agent "sentiment_analyzer" {
+  model = "gpt-4-turbo"
+  role = "Market Sentiment Analyst"
+  
+  interface {
+    input = string  # Symbol
+    output = schema.SentimentAnalysis
+  }
+  
+  constraints {
+    timeout = "30s"
+    budget = "$0.60"
+    retries = 2
+  }
+  
+  tools = [
+    "scrape_financial_news",
+    "analyze_social_media",
+    "aggregate_analyst_ratings",
+    "sentiment_scoring"
+  ]
+}
+
+agent "fundamental_analyst" {
+  model = "gpt-4-turbo"
+  role = "Fundamental Analysis Expert"
+  
+  interface {
+    input = string  # Symbol
+    output = schema.FundamentalData
+  }
+  
+  constraints {
+    timeout = "25s"
+    budget = "$0.50"
+    retries = 2
+  }
+  
+  tools = [
+    "fetch_financial_statements",
+    "calculate_ratios",
+    "get_earnings_data"
+  ]
+}
+
+agent "strategy_engine" {
+  model = "gpt-4-turbo"
+  role = "Trading Strategy Specialist"
+  
+  interface {
+    input = {
+      market_data: schema.MarketData,
+      technical: schema.TechnicalIndicators,
+      sentiment: schema.SentimentAnalysis,
+      fundamental: schema.FundamentalData
+    }
+    output = schema.TradingSignal
+  }
+  
+  constraints {
+    timeout = "45s"
+    budget = "$1.00"
+    retries = 2
+  }
+  
+  system_prompt = """
+  You are a quantitative trading strategist. Synthesize:
+  1. Technical indicators (trend, momentum, volatility)
+  2. Market sentiment (news, social, analysts)
+  3. Fundamental data (valuation, growth)
+  
+  Generate trading signals with:
+  - Clear action (BUY/SELL/HOLD)
+  - Confidence level
+  - Entry/exit prices
+  - Risk assessment
+  - Detailed reasoning
+  
+  Be conservative. Only recommend trades with high conviction.
+  """
+}
+
+agent "risk_manager" {
+  model = "gpt-4-turbo"
+  role = "Risk Management Officer"
+  
+  interface {
+    input = {
+      signal: schema.TradingSignal,
+      portfolio: schema.PortfolioState,
+      market_data: schema.MarketData
+    }
+    output = schema.RiskAssessment
+  }
+  
+  constraints {
+    timeout = "30s"
+    budget = "$0.70"
+    retries = 2
+  }
+  
+  tools = [
+    "calculate_var",
+    "assess_portfolio_risk",
+    "check_correlation",
+    "simulate_scenarios"
+  ]
+  
+  system_prompt = """
+  You are a risk management officer. Your primary goal is capital preservation.
+  
+  Evaluate:
+  1. Position sizing (never exceed limits)
+  2. Portfolio concentration
+  3. Value at Risk (VaR)
+  4. Correlation with existing positions
+  5. Market volatility
+  
+  REJECT trades that:
+  - Exceed risk limits
+  - Over-concentrate portfolio
+  - Have insufficient stop-loss protection
+  - Occur during high volatility without justification
+  
+  Be conservative. When in doubt, reduce position size or reject.
+  """
+}
+
+agent "order_executor" {
+  model = "gpt-4-turbo"
+  role = "Order Execution Specialist"
+  
+  interface {
+    input = {
+      signal: schema.TradingSignal,
+      risk_assessment: schema.RiskAssessment,
+      portfolio: schema.PortfolioState
+    }
+    output = schema.TradeOrder
+  }
+  
+  constraints {
+    timeout = "20s"
+    budget = "$0.40"
+    retries = 3
+  }
+  
+  tools = [
+    "create_order",
+    "calculate_position_size",
+    "set_stop_loss",
+    "optimize_execution"
+  ]
+}
+
+agent "broker_interface" {
+  type = "external"
+  endpoint = "https://api.broker.com/v1/orders"
+  
+  interface {
+    input = schema.TradeOrder
+    output = schema.TradeExecution
+  }
+  
+  constraints {
+    timeout = "10s"
+    retries = 2
+  }
+  
+  authentication {
+    type = "api_key"
+    key_env = "BROKER_API_KEY"
+  }
+}
+
+agent "portfolio_manager" {
+  model = "gpt-4-turbo"
+  role = "Portfolio Management Specialist"
+  
+  interface {
+    input = schema.TradeExecution
+    output = schema.PortfolioState
+  }
+  
+  constraints {
+    timeout = "15s"
+    budget = "$0.30"
+    retries = 2
+  }
+  
+  tools = [
+    "update_positions",
+    "calculate_pnl",
+    "rebalance_portfolio"
+  ]
+}
+
+agent "compliance_officer" {
+  type = "human"
+  role = "Compliance Officer"
+  interface = "slack_webhook"
+  timeout = "1h"
+  
+  # Require human approval for large trades
+}
+
+agent "performance_monitor" {
+  model = "gpt-4-turbo"
+  role = "Performance Analytics Specialist"
+  
+  interface {
+    input = schema.PortfolioState
+    output = {
+      daily_return: float,
+      sharpe_ratio: float,
+      max_drawdown: float,
+      win_rate: float,
+      recommendations: list<string>
+    }
+  }
+  
+  constraints {
+    timeout = "30s"
+    budget = "$0.50"
+    retries = 1
+  }
+}
+
+# ============================================================================
+# PROTOCOLS
+# ============================================================================
+
+protocol "multi_factor_analysis" {
+  type = "parallel_consensus"
+  min_confidence = 0.7
+  
+  rules {
+    require_all_factors = true
+    timeout_per_factor = "30s"
+    aggregate_method = "weighted_average"
+  }
+}
+
+protocol "risk_approval" {
+  type = "sequential_approval"
+  required_approvals = 2  # Risk manager + compliance (if large)
+  
+  rules {
+    escalate_on_high_risk = true
+    require_documentation = true
+    timeout_escalation = "supervisor"
+  }
+}
+
+# ============================================================================
+# MAIN TRADING SWARM
+# ============================================================================
+
+swarm "algorithmic_trading_system" {
+  
+  # Shared state
+  memory {
+    # Configuration
+    watchlist: list<string> = ["AAPL", "GOOGL", "MSFT", "TSLA", "NVDA"]
+    max_position_size: float = 0.10  # 10% of portfolio per position
+    max_portfolio_risk: float = 0.15  # 15% max portfolio risk
+    min_confidence: float = 0.75
+    
+    # Runtime state
+    market_data: map<string, schema.MarketData>
+    signals: list<schema.TradingSignal>
+    portfolio: schema.PortfolioState
+    active_orders: list<schema.TradeOrder>
+    execution_log: list<schema.TradeExecution>
+    
+    # Metrics
+    trades_today: int = 0
+    successful_trades: int = 0
+    total_pnl: float = 0.0
+  }
+  
+  # Main trading loop
+  flow {
+    
+    # ========================================================================
+    # PHASE 1: DATA COLLECTION
+    # ========================================================================
+    
+    memory.status = "collecting_market_data"
+    
+    # Fetch real-time market data for all symbols
+    market_data = market_data_collector.fetch(memory.watchlist)
+    memory.market_data = market_data
+    
+    # ========================================================================
+    # PHASE 2: ANALYSIS (Parallel Multi-Factor)
+    # ========================================================================
+    
+    memory.status = "analyzing_opportunities"
+    
+    # Analyze each symbol in the watchlist
+    for symbol in memory.watchlist {
+      
+      current_market_data = memory.market_data[symbol]
+      
+      # Run parallel analysis
+      parallel {
+        technical = technical_analyst.analyze(current_market_data)
+        sentiment = sentiment_analyzer.analyze(symbol)
+        fundamental = fundamental_analyst.analyze(symbol)
+      }
+      
+      # Generate trading signal
+      signal = strategy_engine.generate_signal({
+        market_data: current_market_data,
+        technical: technical,
+        sentiment: sentiment,
+        fundamental: fundamental
+      })
+      
+      # Only consider signals above confidence threshold
+      if (signal.confidence >= memory.min_confidence) {
+        memory.signals.append(signal)
+      }
+    }
+    
+    # ========================================================================
+    # PHASE 3: SIGNAL PRIORITIZATION
+    # ========================================================================
+    
+    memory.status = "prioritizing_signals"
+    
+    # Sort signals by confidence * potential return
+    sorted_signals = sort(memory.signals, by="confidence", descending=true)
+    
+    # ========================================================================
+    # PHASE 4: RISK MANAGEMENT & EXECUTION
+    # ========================================================================
+    
+    memory.status = "executing_trades"
+    
+    # Process each signal
+    for signal in sorted_signals {
+      
+      # Skip if we already have a position
+      if (memory.portfolio.positions.contains(signal.symbol)) {
+        continue
+      }
+      
+      # Risk assessment
+      risk_assessment = risk_manager.evaluate({
+        signal: signal,
+        portfolio: memory.portfolio,
+        market_data: memory.market_data[signal.symbol]
+      })
+      
+      # Check if trade is approved by risk manager
+      if (risk_assessment.approved == false) {
+        # Log rejection
+        log("Trade rejected by risk manager", {
+          symbol: signal.symbol,
+          warnings: risk_assessment.warnings
+        })
+        continue
+      }
+      
+      # Check if human approval is needed (large trades)
+      if (signal.position_size > 0.05 || risk_assessment.position_risk > 0.10) {
+        memory.status = "awaiting_compliance_approval"
+        
+        compliance_decision = compliance_officer.review({
+          signal: signal,
+          risk_assessment: risk_assessment,
+          portfolio: memory.portfolio,
+          message: "Large trade requires compliance approval"
+        })
+        
+        if (compliance_decision.approved == false) {
+          log("Trade rejected by compliance", {
+            symbol: signal.symbol,
+            reason: compliance_decision.reason
+          })
+          continue
+        }
+      }
+      
+      # Create order
+      action {
+        order = order_executor.create_order({
+          signal: signal,
+          risk_assessment: risk_assessment,
+          portfolio: memory.portfolio
+        })
+        
+        memory.active_orders.append(order)
+        
+        # Execute order via broker
+        execution = broker_interface.execute(order)
+        
+        if (execution.success) {
+          memory.execution_log.append(execution)
+          memory.trades_today += 1
+          memory.successful_trades += 1
+          
+          # Update portfolio
+          updated_portfolio = portfolio_manager.update(execution)
+          memory.portfolio = updated_portfolio
+          
+          log("Trade executed successfully", {
+            symbol: signal.symbol,
+            action: signal.action,
+            price: execution.executed_price,
+            quantity: execution.executed_quantity
+          })
+        } else {
+          log("Trade execution failed", {
+            symbol: signal.symbol,
+            error: execution.error_message
+          })
+        }
+        
+      } compensate {
+        # If anything fails after order creation, cancel the order
+        broker_interface.cancel_order(order.order_id)
+        
+        log("Trade rolled back", {
+          symbol: signal.symbol,
+          order_id: order.order_id
+        })
+      }
+    }
+    
+    # ========================================================================
+    # PHASE 5: PERFORMANCE MONITORING
+    # ========================================================================
+    
+    memory.status = "monitoring_performance"
+    
+    performance = performance_monitor.analyze(memory.portfolio)
+    
+    # Log daily performance
+    log("Daily performance summary", {
+      trades_executed: memory.trades_today,
+      success_rate: memory.successful_trades / memory.trades_today,
+      daily_pnl: memory.portfolio.daily_pnl,
+      total_pnl: memory.portfolio.total_pnl,
+      sharpe_ratio: performance.sharpe_ratio,
+      recommendations: performance.recommendations
+    })
+    
+    memory.status = "completed"
+  }
+  
+  # ========================================================================
+  # POLICIES & CONSTRAINTS
+  # ========================================================================
+  
+  policy {
+    # Error handling
+    on_error = "log_and_continue"  # Don't stop entire system on one error
+    
+    # Rate limiting (don't overwhelm broker API)
+    rate_limit = "10/minute"
+    
+    # Cost control
+    cost_limit = "$20.00"  # Max AI cost per trading session
+    
+    # Circuit breaker (stop if too many failures)
+    circuit_breaker {
+      failure_threshold = 5
+      timeout = "300s"  # 5 minutes
+      half_open_requests = 2
+    }
+    
+    # Concurrency
+    max_concurrent_analyses = 5  # Analyze max 5 symbols in parallel
+    max_concurrent_trades = 3    # Execute max 3 trades in parallel
+  }
+  
+  # ========================================================================
+  # SECURITY
+  # ========================================================================
+  
+  security {
+    # Authentication
+    require_authentication = true
+    
+    # Encryption
+    encrypt_data = true
+    encrypt_logs = true
+    
+    # Audit
+    audit_all_trades = true
+    audit_all_decisions = true
+    
+    # Access control
+    allowed_agents = [
+      "strategy_engine",
+      "risk_manager",
+      "order_executor",
+      "compliance_officer"
+    ]
+  }
+  
+  # ========================================================================
+  # OBSERVABILITY
+  # ========================================================================
+  
+  observability {
+    trace_all_steps = true
+    log_level = "info"
+    
+    metrics = [
+      # Trading metrics
+      "trades_executed",
+      "trade_success_rate",
+      "average_trade_pnl",
+      "win_rate",
+      "sharpe_ratio",
+      "max_drawdown",
+      
+      # System metrics
+      "analysis_time",
+      "execution_time",
+      "api_latency",
+      "error_rate",
+      
+      # Cost metrics
+      "ai_cost_per_trade",
+      "total_ai_cost",
+      "broker_commissions"
+    ]
+    
+    # Alerts
+    alerts = [
+      {
+        condition: "portfolio.daily_pnl < -1000",
+        action: "notify_slack",
+        message: "Daily loss exceeds $1000"
+      },
+      {
+        condition: "error_rate > 0.2",
+        action: "pause_trading",
+        message: "Error rate too high - pausing system"
+      },
+      {
+        condition: "trades_today > 50",
+        action: "notify_compliance",
+        message: "Unusual trading volume detected"
+      }
+    ]
+  }
+}
+
+# ============================================================================
+# EXPORT
+# ============================================================================
+
+export swarm.algorithmic_trading_system
+
+# ============================================================================
+# USAGE NOTES
+# ============================================================================
+
+# To run this trading system:
+#
+# 1. Set up environment variables:
+#    export OPENAI_API_KEY="your-key"
+#    export BROKER_API_KEY="your-broker-key"
+#
+# 2. Configure your watchlist and risk parameters in memory block
+#
+# 3. Run the swarm:
+#    cord run financial_trading_system.cord
+#
+# 4. Monitor via dashboard:
+#    cord dashboard --port 8080
+#
+# DISCLAIMER:
+# This is a demonstration of CORD's capabilities for building complex
+# multi-agent systems. It is NOT financial advice and should NOT be used
+# for actual trading without extensive testing, regulatory compliance,
+# and professional oversight.
