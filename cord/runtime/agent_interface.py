@@ -22,6 +22,7 @@ class AgentType(Enum):
     EXTERNAL = "external"  # External API/service
     FUNCTION = "function"  # Simple function wrapper
     MCP = "mcp"  # Model Context Protocol agent
+    SOVEREIGN = "sovereign"  # SovereignCore hardware-bound agent
 
 
 @dataclass
@@ -449,6 +450,13 @@ class AgentFactory:
                 api_key=kwargs.get('api_key')
             )
         
+        elif config.agent_type == AgentType.SOVEREIGN:
+            from cord.integrations.sovereign import SovereignAgent
+            return SovereignAgent(
+                config, 
+                base_url=kwargs.get('base_url', 'http://localhost:8000')
+            )
+
         else:
             raise ValueError(f"Unknown agent type: {config.agent_type}")
 

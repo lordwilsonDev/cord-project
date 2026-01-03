@@ -41,7 +41,7 @@ class Program(ASTNode):
 @dataclass
 class ImportStatement(ASTNode):
     """Import statement"""
-    path: str
+    path: str = ""
     alias: Optional[str] = None
     
     def __post_init__(self):
@@ -78,7 +78,7 @@ class ConstraintsBlock:
 @dataclass
 class AgentDefinition(ASTNode):
     """Agent definition"""
-    name: str
+    name: str = ""
     model: Optional[str] = None
     role: Optional[str] = None
     agent_type: Optional[str] = None
@@ -229,7 +229,7 @@ class PolicyBlock:
 @dataclass
 class SwarmDefinition(ASTNode):
     """Swarm definition"""
-    name: str
+    name: str = ""
     memory: Optional[MemoryBlock] = None
     flow: Optional[FlowBlock] = None
     policy: Optional[PolicyBlock] = None
@@ -247,7 +247,7 @@ class RulesBlock:
 @dataclass
 class ProtocolDefinition(ASTNode):
     """Protocol definition"""
-    name: str
+    name: str = ""
     protocol_type: Optional[str] = None
     rounds: Optional[int] = None
     consensus: Optional[str] = None
@@ -268,7 +268,7 @@ class SchemaField:
 @dataclass
 class SchemaDefinition(ASTNode):
     """Schema definition"""
-    name: str
+    name: str = ""
     fields: List[SchemaField] = field(default_factory=list)
     
     def __post_init__(self):
